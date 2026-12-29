@@ -827,7 +827,7 @@ function shop() {
   save.racas.forEach(k => GLO.RACES[k] && sel.add(new Option('Raça: ' + GLO.RACES[k].nome, k)));
   sel.value = save.raca;
   $('parte').options[1].disabled = !save.parte2; $('parte').value = '1';
-  $('terror').disabled = !save.parte2; $('terror').textContent = save.parte2 ? '🏚 Parte 2: A Casa do Caseiro' : '🔒 Parte 2 (zere a Parte 1)';
+  $('terror').disabled = !save.parte2; $('terror').textContent = save.parte2 ? '🏚 Parte 2: Gesofler' : '🔒 Parte 2 (zere a Parte 1)';
   const el = $('loja'); el.replaceChildren();
   const p = document.createElement('p'); p.textContent = `🎟️ ${save.tickets} tickets · 🪙 ${save.moedas} moedas`; el.appendChild(p);
   const btn = (text, off, fn) => { const b = document.createElement('button'); b.textContent = text; b.disabled = off; b.onclick = () => { fn(); store(); shop(); }; el.appendChild(b); };
