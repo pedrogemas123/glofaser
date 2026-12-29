@@ -47,13 +47,16 @@ button{cursor:pointer;background:#1d3b66}button.on{background:#2a7}button:disabl
 <div id="menu" class="tela"><div class="caixa">
   <h1>GLOFASER</h1>
   <p>Pegue os presentes, sobreviva aos robôs e derrube Vael Noctis.</p>
+  <div><input id="email" type="email" placeholder="Seu email"><input id="senha" type="password" placeholder="Senha (só o dono)"><button id="logar">Entrar</button></div>
+  <div><select id="dif"><option value="0.6">Fácil</option><option value="1" selected>Normal</option><option value="1.6">Difícil</option></select><select id="parte" style="display:none"><option value="1">Parte 1</option><option value="2" disabled>Parte 2 (zere a 1)</option></select></div>
   <div><input id="nome" maxlength="14" placeholder="Seu nome">
     <select id="time"><option value="0">Time Azul</option><option value="1">Time Vermelho</option></select></div>
   <div><select id="poder"></select><select id="raca"></select></div>
   <div>Seu símbolo (foto da galeria): <input type="file" id="foto" accept="image/*" style="max-width:100%"></div>
-  <div><button id="solo">Treinar contra bots</button></div>
+  <div><button id="solo">Treinar contra bots</button><button id="terror" onclick="location.href='terror.html'" disabled>🔒 Parte 2 (zere a Parte 1)</button></div>
   <div><input id="sala" maxlength="12" placeholder="Código da sala"><button id="online">Jogar online</button></div>
   <p id="info" style="color:#fc8;margin:8px">Carregando o 3D…</p>
+  <div><select id="presente" class="oculto"></select></div>
   <div id="lobby" class="oculto"></div>
   <h3>Loja de raças</h3><div id="loja"></div>
   <p style="font-size:12px;opacity:.7;margin:10px">PC: WASD anda · mouse gira a câmera · clique atira · botão direito pega/revive · Espaço pula · E especial · F interage · V troca a câmera · Tab ou rodinha muda o ranking · + e − zoom · Esc solta o mouse</p>
@@ -85,7 +88,9 @@ const mobile = matchMedia('(pointer: coarse)').matches;
 /* ---------- salvo no aparelho ---------- */
 const load = () => { try { return JSON.parse(localStorage.getItem('glofaser')) || {}; } catch (e) { return {}; } };
 const save = Object.assign({ tickets: 0, moedas: 0, racas: ['humano'], raca: 'humano', nome: '', graf: mobile ? 0 : 2, res: mobile ? .75 : 1, cam: 3, foto: null }, load());
-const store = () => { try { localStorage.setItem('glofaser', JSON.stringify(save)); } catch (e) {} };
+let conta = '', parteAtual = 1, token = '', adm = false, pendente = false;
+const padrao = () => ({ tickets: 0, moedas: 0, racas: ['humano'], raca: 'humano', parte2: false });
+const store = () => { try { localStorage.setItem('glofaser' + conta, JSON.stringify(save)); } catch (e) {} };
 
 /* ---------- renderizador ---------- */
 let renderer;
@@ -374,6 +379,10 @@ function faceTexture() {
   }
   g.fillStyle = '#070202'; g.beginPath(); g.ellipse(256, 385, 115, 72, 0, 0, 7); g.fill();
   g.fillStyle = '#d8cf9f'; for (let i = 0; i < 11; i++) { const x = 156 + i * 19; for (const [y, d] of [[333 + Math.abs(i - 5) * 4, 40], [437 - Math.abs(i - 5) * 4, -34]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + 16, y); g.lineTo(x + 8, y + d); g.fill(); } }
+  g.globalCompositeOperation = 'source-atop';
+  for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < .6 ? 'rgba(30,20,15,.25)' : 'rgba(230,220,200,.14)'; g.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+  for (const [x, y, q] of [[170, 200, 125], [345, 200, 125], [256, 385, 170]]) { const z = g.createRadialGradient(x, y, 40, x, y, q); z.addColorStop(0, 'rgba(20,5,5,0)'); z.addColorStop(.25, 'rgba(20,5,5,.65)'); z.addColorStop(1, 'rgba(20,5,5,0)'); g.fillStyle = z; g.fillRect(x - q, y - q, 2 * q, 2 * q); }
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; for (const x of [162, 337]) { g.beginPath(); g.arc(x, 192, 6, 0, 7); g.fill(); }
   return c;
 }
 const face = faceTexture();
@@ -541,7 +550,7 @@ function effect(f) {
     for (let i = 0; i < 22; i++) { const a = i * 2.4, r = Math.sqrt(i / 22) * 2.1; mesh(geo.cone, M.metal, .16, 1.3, .16, Math.cos(a) * r, .65, Math.sin(a) * r, g); }
     spikes.push({ m: g, t: 6 }); hiss(1500, .4, .8, at); shake = Math.max(shake, near);
   } else if (f.type === 'scare' && (!f.pid || my) && $('sustos').checked) {
-    scareT = .9; shake = .8; tone(900, 180, .8, 'sawtooth', .35); tone(953, 140, .8, 'square', .2); hiss(2500, .7, .35, undefined, 'bandpass');
+    assustar();
   } else if (f.type === 'boss') warn('VAEL NOCTIS DESCEU! Vão para o centro e lutem!');
   else if (f.type === 'msg' && my) warn(f.text);
   else if (f.type === 'mission' && my) warn('Missão cumprida! +1 ticket');
@@ -716,7 +725,7 @@ function panel(m) {
     add('h3', 'Vael Noctis caiu!'); add('p', `${hero.name} se sacrificou por todos.`);
     add('p', `Vencedor: time ${GLO.TEAMS[S.winner]}. Seus tickets nesta partida: ${m.tickets}`);
     add('button', 'Voltar ao menu', backToMenu);
-    if (!awarded) { awarded = true; save.tickets += m.tickets; store(); }
+    if (!awarded) { awarded = true; save.tickets += m.tickets; save.parte2 = true; store(); shop(); }
   }
   el.classList.toggle('oculto', !el.childElementCount);
 }
@@ -741,6 +750,7 @@ function frame(now) {
     fx = game.fx; game.fx = []; S = game.snapshot(); fx.forEach(effect);
   } else if (S && ws && ws.readyState === 1 && (sendT -= dt) <= 0) { sendT = .033; ws.send(JSON.stringify(Object.assign({ type: 'input' }, input()))); }
   if (!S) return;
+  if (parteAtual === 2 && S.phase === 'play' && scareT <= 0 && $('sustos').checked && Math.random() < dt / 50) assustar();
   updateScene(dt, time); updateCamera(dt, time); hud(dt);
   sparks.update(dt); smoke.update(dt);
   water.normalMap.offset.set(time * .015, time * .04);
@@ -748,9 +758,14 @@ function frame(now) {
   for (let i = spikes.length - 1; i >= 0; i--) if ((spikes[i].t -= dt) <= 0) { scene.remove(spikes[i].m); spikes.splice(i, 1); }
   sc.clearRect(0, 0, sc.canvas.width, sc.canvas.height);
   if (scareT > 0) {
-    scareT -= dt; const s = Math.min(sc.canvas.width, sc.canvas.height) * (1.05 + (.9 - scareT) * .5), j = () => (Math.random() - .5) * 30;
-    sc.fillStyle = 'rgba(0,0,0,.85)'; sc.fillRect(0, 0, sc.canvas.width, sc.canvas.height);
-    sc.drawImage(face, (sc.canvas.width - s) / 2 + j(), (sc.canvas.height - s) / 2 + j(), s, s);
+    scareT -= dt; const t = 1.3 - scareT, W = sc.canvas.width, H = sc.canvas.height, k = Math.max(0, Math.min(1, (t - .18) / .12));
+    sc.fillStyle = '#000'; sc.fillRect(0, 0, W, H);
+    if (k) {
+      const s = Math.min(W, H) * (.25 + k * k * 1.15 + t * .25), j = () => (Math.random() - .5) * 55, x = (W - s) / 2 + j(), y = (H - s * 1.12) / 2 + j();
+      sc.drawImage(face, x, y, s, s * (1 + Math.random() * .12));
+      sc.globalAlpha = .3; sc.globalCompositeOperation = 'lighter'; sc.drawImage(face, x + 18, y, s, s); sc.globalCompositeOperation = 'source-over'; sc.globalAlpha = 1;
+      if (Math.random() < .15) { sc.fillStyle = 'rgba(160,0,0,.3)'; sc.fillRect(0, 0, W, H); }
+    }
   }
   if (composer) composer.render(); else renderer.render(scene, camera);
 }
@@ -811,6 +826,8 @@ function shop() {
   const sel = $('raca'); sel.replaceChildren();
   save.racas.forEach(k => GLO.RACES[k] && sel.add(new Option('Raça: ' + GLO.RACES[k].nome, k)));
   sel.value = save.raca;
+  $('parte').options[1].disabled = !save.parte2; $('parte').value = '1';
+  $('terror').disabled = !save.parte2; $('terror').textContent = save.parte2 ? '🏚 Parte 2: A Casa do Caseiro' : '🔒 Parte 2 (zere a Parte 1)';
   const el = $('loja'); el.replaceChildren();
   const p = document.createElement('p'); p.textContent = `🎟️ ${save.tickets} tickets · 🪙 ${save.moedas} moedas`; el.appendChild(p);
   const btn = (text, off, fn) => { const b = document.createElement('button'); b.textContent = text; b.disabled = off; b.onclick = () => { fn(); store(); shop(); }; el.appendChild(b); };
@@ -835,7 +852,7 @@ $('cam').onchange = () => { camMode = save.cam = +$('cam').value; store(); };
 $('solo').onclick = () => {
   audioInit(); if (ws) { ws.onclose = null; ws.close(); ws = null; }
   const me_ = Object.assign(profile(), { id: 'eu' }), seed = Math.random() * 1e9 | 0;
-  game = GLO.createGame(seed, [me_], {}); acc = 0;
+  game = GLO.createGame(seed, [me_], opcoes()); tema(opcoes().parte); acc = 0;
   begin(seed, 'eu', [me_]);
 };
 $('online').onclick = () => {
@@ -844,28 +861,74 @@ $('online').onclick = () => {
   if (ws) { ws.onclose = null; ws.close(); }
   game = null; $('info').textContent = 'Conectando… (o Render pode levar um minuto para acordar)';
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  ws.onopen = () => ws.send(JSON.stringify(Object.assign({ type: 'join', room: $('sala').value || 'SALA1' }, profile())));
+  ws.onopen = () => ws.send(JSON.stringify(Object.assign({ type: 'join', room: $('sala').value || 'SALA1', token, racas: save.racas }, profile())));
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'joined') { myId = m.you; $('info').textContent = `Você está na sala ${m.room}.`; }
-    else if (m.type === 'error') $('info').textContent = m.text;
+    if (m.type === 'joined') { myId = m.you; adm = m.dono; $('info').textContent = `Você está na sala ${m.room}.`; }
+    else if (m.type === 'error') { pendente = false; $('info').textContent = m.text; }
+    else if (m.type === 'gift') receber(m);
+    else if (m.type === 'gifted') entregue(m);
     else if (m.type === 'lobby') lobbyView(m.players);
-    else if (m.type === 'start') begin(m.seed, m.you, m.players);
+    else if (m.type === 'start') { tema(m.parte); begin(m.seed, m.you, m.players); }
     else if (m.type === 'state' && running) { S = m.s; m.fx.forEach(effect); }
   };
-  ws.onclose = () => { $('info').textContent = 'Conexão perdida. Toque em Jogar online de novo.'; $('lobby').classList.add('oculto'); if (running) backToMenu(); };
+  ws.onclose = () => { $('info').textContent = 'Conexão perdida. Toque em Jogar online de novo.'; $('lobby').classList.add('oculto'); $('presente').classList.add('oculto'); pendente = false; if (running) backToMenu(); };
 };
 function lobbyView(players) {
-  const el = $('lobby'); el.replaceChildren(); el.classList.remove('oculto');
+  const el = $('lobby'); el.replaceChildren(); el.classList.remove('oculto'); presentes();
   const mine = players.find(p => p.id === myId);
   for (const p of players) {
     const d = document.createElement('div');
     d.textContent = `${p.name} · ${GLO.TEAMS[p.team]} · ${GLO.POWERS[p.power].nome}${p.id === myId ? ' (você)' : ''} `;
+    if (p.id !== myId) { const g = document.createElement('button'); g.textContent = '🎁 Dar'; g.onclick = () => dar(p.id); d.appendChild(g); }
     if (p.id !== myId) { const b = document.createElement('button'); b.textContent = p.wants === myId ? 'Aceitar troca de poder' : mine && mine.wants === p.id ? 'Aguardando…' : 'Trocar personagem'; b.onclick = () => ws.send(JSON.stringify({ type: 'swap', id: p.id })); d.appendChild(b); }
     el.appendChild(d);
   }
-  const go = document.createElement('button'); go.textContent = 'Começar partida'; go.onclick = () => { audioInit(); ws.send(JSON.stringify({ type: 'start' })); }; el.appendChild(go);
+  const go = document.createElement('button'); go.textContent = 'Começar partida'; go.onclick = () => { audioInit(); ws.send(JSON.stringify(Object.assign({ type: 'start' }, opcoes()))); }; el.appendChild(go);
 }
+const preco = k => k === 'tickets' ? ['tickets', 5] : k === 'moedas' ? ['moedas', 1] : [GLO.RACES[k].coin, GLO.RACES[k].cost];
+const nomeDe = k => k === 'tickets' ? '5 tickets' : k === 'moedas' ? '1 moeda' : 'Raça ' + GLO.RACES[k].nome;
+function presentes() {
+  const sel = $('presente'), antes = sel.value; sel.replaceChildren(); sel.classList.remove('oculto');
+  for (const k of ['tickets', 'moedas', ...Object.keys(GLO.RACES).filter(k => k !== 'humano')]) {
+    const [c, n] = preco(k); sel.add(new Option(`🎁 ${nomeDe(k)}: ${adm ? 'grátis' : n + ' ' + c}`, k));
+  }
+  if (antes) sel.value = antes;
+}
+function dar(id) {
+  const item = $('presente').value, [c, n] = preco(item);
+  if (pendente || !ws || ws.readyState !== 1) return;
+  if (!adm && save[c] < n) return void ($('info').textContent = `Você precisa de ${n} ${c}.`);
+  pendente = true; ws.send(JSON.stringify({ type: 'gift', id, item }));
+}
+function entregue(m) {
+  pendente = false; const [c, n] = preco(m.item);
+  if (!m.free) save[c] = Math.max(0, save[c] - n);
+  store(); shop(); $('info').textContent = `Você deu ${nomeDe(m.item)} para ${m.to}!`;
+}
+function receber(m) {
+  if (m.item === 'tickets') save.tickets += 5; else if (m.item === 'moedas') save.moedas++;
+  else if (!save.racas.includes(m.item)) save.racas.push(m.item);
+  store(); shop(); $('info').textContent = `🎁 ${m.from} te deu: ${nomeDe(m.item)}!`;
+}
+function assustar() {
+  scareT = 1.3; tone(50, 40, .18, 'sine', .6);
+  setTimeout(() => { shake = 1.2; tone(1300, 200, .9, 'sawtooth', .4); tone(1377, 170, .9, 'square', .25); tone(90, 35, .9, 'sine', .7); hiss(3000, .9, .5, undefined, 'bandpass'); }, 180);
+}
+function opcoes() { return { dif: +$('dif').value, parte: +$('parte').value }; }
+function tema(p) { parteAtual = p; $('c').style.filter = p === 2 ? 'hue-rotate(-30deg) saturate(1.5) brightness(.7) contrast(1.2)' : ''; }
+$('logar').onclick = async () => {
+  const email = $('email').value.trim().toLowerCase();
+  if (!email.includes('@')) return void ($('info').textContent = 'Escreva um email válido.');
+  let res = {};
+  try { res = await (await fetch('/login', { method: 'POST', body: JSON.stringify({ email, senha: $('senha').value }) })).json(); } catch (e) {}
+  if (res.reservado) return void ($('info').textContent = 'Senha errada.');
+  let d = null; try { d = JSON.parse(localStorage.getItem('glofaser:' + email)); } catch (e) {}
+  if (d) Object.assign(save, padrao(), d); else if (conta) Object.assign(save, padrao());
+  conta = ':' + email; token = res.token || '';
+  if (res.dono) Object.assign(save, { racas: Object.keys(GLO.RACES), tickets: 99999, moedas: 9999, parte2: true });
+  store(); shop(); $('info').textContent = res.dono ? 'Conta do dono: tudo desbloqueado!' : 'Conectado como ' + email;
+};
 shop();
 $('info').textContent = '';
 window.glofaser = { get game() { return game; }, look(y, p) { yaw = y; pitch = p; }, renderer };

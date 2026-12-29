@@ -124,6 +124,7 @@ function createGame(seed, roster, opts) {
   const map = genMap(seed), R = rng(seed ^ 0x5f3759df);
   const G = { map, seed, t: 0, phase: 'play', phaseT: 0, players: [], robots: [], presents: [], items: [], fx: [], tele: [], score: [0, 0], winner: -1, chosen: null, sacrifice: null, boss: null, votes: {}, nextId: 1, mapDirty: [] };
   const uid = () => G.nextId++;
+  const o = opts || {}, dif = Math.min(2, Math.max(.5, +o.dif || 1)) * (+o.parte === 2 ? 1.35 : 1);
   const ev = (type, o) => G.fx.push(Object.assign({ type }, o));
   const spot = (rad) => { for (let i = 0; i < 200; i++) { const x = (R() - .5) * (rad || 500), z = (R() - .5) * (rad || 500); if (!blocked(map, x, z, 0, 1.5) && !inWater(map, x, z) && map.bases.every(b => Math.hypot(b.x - x, b.z - z) > 45)) return { x, z }; } return { x: 0, z: 60 }; };
   function spawnAt(p) {
@@ -164,7 +165,7 @@ function createGame(seed, roster, opts) {
     if (p.down || G.phase === 'pick' || G.phase === 'end' || (G.phase !== 'play' && p.team !== G.winner)) return;
     if (p.shield > 0) dmg *= .25;
     if (p.helmet) dmg *= .7;
-    p.hp -= dmg; ev('hurt', { pid: p.id, x: p.x, y: p.y, z: p.z });
+    if (!p.bot) dmg *= dif; p.hp -= dmg; ev('hurt', { pid: p.id, x: p.x, y: p.y, z: p.z });
     if (p.hp <= 0) downPlayer(p, why);
   }
   function hitRobot(r, dmg, p) {
@@ -376,7 +377,7 @@ function createGame(seed, roster, opts) {
       for (let i = 0; i < Math.min(n, 80 - G.robots.length); i++) {
         let x = pr.x, z = pr.z;
         for (let k = 0; k < 12; k++) { const a = R() * 7, d = 2 + R() * 5; if (!blocked(map, pr.x + Math.cos(a) * d, pr.z + Math.sin(a) * d, 0, .6)) { x = pr.x + Math.cos(a) * d; z = pr.z + Math.sin(a) * d; break; } }
-        G.robots.push({ id: uid(), x, y: 0, z, hp: 20, maxhp: 20, pr: pr.id, mode: 'walk', t: 1 + R() * 4 });
+        G.robots.push({ id: uid(), x, y: 0, z, hp: 20 * dif, maxhp: 20 * dif, pr: pr.id, mode: 'walk', t: 1 + R() * 4 });
       }
     }
   }
@@ -388,7 +389,7 @@ function createGame(seed, roster, opts) {
     const c = G.players.find(p => p.id === id && p.team !== G.winner);
     if (!c || G.phase !== 'pick') return;
     c.team = G.winner; G.chosen = c.id; G.phase = 'boss'; G.phaseT = 0;
-    G.boss = { x: 0, y: 0, z: 120, hp: 4000, maxhp: 4000, yaw: 0, atk: 3, tp: 12 };
+    G.boss = { x: 0, y: 0, z: 120, hp: 4000 * dif, maxhp: 4000 * dif, yaw: 0, atk: 3, tp: 12 };
     G.players.filter(p => p.team === G.winner).forEach((p, i) => { p.down = false; p.hp = p.maxhp; p.x = -12 + i * 6; p.z = 88; p.y = 0; p.path = null; p.bandage += 1; });
     ev('boss', {}); ev('scare', {});
   }
